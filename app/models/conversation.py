@@ -8,7 +8,7 @@ ARCH.md §5 要求 Conversation 具备 `conversation_id`、客户、渠道、状
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, Numeric, String, Text, func
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin
@@ -18,6 +18,8 @@ class Conversation(TimestampMixin, Base):
     """一次客户会话。`session_id` 是外部可见标识，主键仅供内部关联。"""
 
     __tablename__ = "conversations"
+    # 看板的会话计数与转人工率按创建时间取窗口。
+    __table_args__ = (Index("ix_conversations_created_at", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)

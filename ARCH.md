@@ -28,6 +28,11 @@
 - 全部错误响应统一为 `{data: null, error: {code, message, retryable, handoff_required}, trace_id}`，由 `app/core/errors.py` 统一注入；每个请求都返回 `X-Trace-Id` 响应头，合法的上游 trace_id 会被沿用。参数校验错误额外给出 `error.fields`。
 - `POST /products` 需运营后台令牌 `X-Admin-Token`（配置项 `ADMIN_API_TOKEN`）。未配置令牌时一律拒绝，不再依赖 `DEBUG` 开关；正式 RBAC/OIDC 见 §7。
 - 已补充 GitHub Actions 门禁（`.github/workflows/ci.yml`）：`ruff check`、`ruff format --check`、迁移可用性、产品种子、**价格规则种子**与 `pytest`。
+- **运营看板（P1，只读）**：`GET /api/v1/admin/metrics/overview?days=1..90` 由 `app/services/metrics_service.py` 聚合，口径只在该服务定义一次，页面只做展示格式化。窗口按 **UTC 自然日对齐并含今天**，因此 `daily` 的每个桶都完整覆盖一天；`days` 越界返回 422 而非静默截断。金额量化到分、比率量化到 4 位小数，均以**字符串**序列化，避免前端二次舍入；分母为 0 返回 `0.0000`，不抛错也不产生 `NaN`。所有列表都有显式排序键，同一份数据重复调用结果逐字节一致。
+- **看板口径是契约**（改动须同步 `docs/modules/2026-12-02-ops-metrics.md`）：漏斗为**同期群**语义，四层按各自 `created_at` 落在窗口内计数；`confirmed` 含 `CONFIRMED` 与 `ORDER_CREATED`；成交额只统计状态不属于 `CANCELLED`/`FAILED`/`EXPIRED` 的订单，币种取自**关联报价**（订单表不存币种，避免同一事实两处真源）；TOP 产品取报价明细的**未扣折扣行金额**。
+- **页面加载策略（无构建工具）**：`GZipMiddleware(1024)` 压缩 HTML/CSS/JS/JSON；`app/core/assets.py` 用文件 `mtime + size` 生成 10 位短哈希，把页面里的 `/static/x.css` 重写为 `?v=<hash>`，带版本号的资源返回 `public, max-age=31536000, immutable`，未带版本号的只缓存 300 秒，HTML 一律 `no-cache`（否则新哈希发不出去）。外部字体不再用 CSS `@import`（它会阻塞 CSSOM），改为 `preconnect` + `media="print" onload` 非阻塞加载并提供 `noscript` 回退。
+- **看板性能索引**：`quotes`/`orders`/`conversations` 均新增 `created_at` 索引（`ix_*_created_at`），由模型 `__table_args__` 与迁移 `8f31c0d5a742` 双侧声明，测试断言两者一致；SQLite 查询计划实测由 `SCAN` 变为 `SEARCH ... USING INDEX`。
+- 看板页 `/ops` 的运营令牌**只驻留页面内存**，不写 `localStorage`/`sessionStorage`，刷新即失效；页面渲染统一 `createElement + textContent`，与销售页一致地不使用 `innerHTML`。
 
 ## 1. 架构原则与模块边界
 
@@ -128,6 +133,8 @@ Agent 与价格/订单服务通过版本化 API 隔离。Agent 不得接受“�
 **已实现的 Agent 端点**：`POST /assistant/messages` 为多轮对话入口，返回 `intent`、`answer`、`missing_fields`、`recommendations`、`quote`、`pending_action`、`handoff_required` 与 `requirement` 快照；`POST /assistant/quote-token` 按需签发报价访问令牌（`{session_id, quote_id}` → `{quote_id, access_token}`）。`POST /conversations`、`POST /requirements/validate` 尚未单独提供——会话由 `assistant/messages` 隐式创建，需求校验内联在编排器中。
 
 **尚未提供**：规则库的运营 CRUD 端点（`/admin/pricing-rules`）。当前规则经 `scripts/seed_pricing_rules.py` 写入，运营后台与审批流见 §7 与 PRD §4，属 M4 范围。
+
+**已实现的运营看板端点**：`GET /admin/metrics/overview?days=1..90`（默认 30）返回 `window`、`funnel`（会话→报价→确认→订单，含逐层转化率）、`quotes_by_status`、`orders_by_status`、`revenue`（按币种的有效成交额与客单价）、`daily`（长度等于 `days`，UTC 日期升序补零）、`top_products`（≤5，按行金额降序）、`handoff_required_count` 与 `generated_at`。字段级口径、排序键与错误码见 `docs/modules/2026-12-02-ops-metrics.md`。该端点与 `POST /products`、`POST /orders/{id}/transition` 共用 `X-Admin-Token`，未配置令牌时一律 403（默认拒绝）。
 
 写 API 必须鉴权、校验租户和版本、支持幂等键，并返回资源版本与 trace_id。API Schema、错误码、分页、排序和兼容策略纳入契约测试；破坏性变更升级主版本。
 

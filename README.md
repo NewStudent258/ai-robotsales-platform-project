@@ -34,6 +34,7 @@ uvicorn app.main:app --reload
 接口文档地址：`http://127.0.0.1:8000/docs`。
 产品首页地址：`http://127.0.0.1:8000/`。
 销售平台地址：`http://127.0.0.1:8000/sales`，支持搜索、场景筛选、商品详情、多商品报价单与确认下单。种子脚本会创建 8 款虚构商品。
+运营看板地址：`http://127.0.0.1:8000/ops`，需要后台令牌（见下节），页面输入令牌后加载指标。
 
 ## 测试
 
@@ -86,3 +87,27 @@ python scripts/seed_pricing_rules.py
 订单状态迁移通过 `POST /api/v1/orders/{order_id}/transition` 提交，请求体为 `{to_status, reason?, expected_status?}`，同样需要 `X-Admin-Token`。合法迁移由服务端状态机裁决（`COMPLETED`、`CANCELLED`、`EXPIRED` 为终态），非法迁移返回 409 `ORDER_INVALID_TRANSITION`；`expected_status` 用于乐观并发保护，与库中状态不符时返回 409 `ORDER_STATUS_CONFLICT`。响应中的 `allowed_transitions` 列出当前状态的合法目标。
 
 销售页的报价单保存在当前浏览器的 `localStorage`，只用于暂存选品；联系人和报价访问令牌不写入本地存储。页面上的小计为估算展示，正式金额以 `/api/v1/quotes` 返回结果为准。产品造型图为本地 CSS 示意图，并非真实商品实物。
+
+## 运营看板（只读指标）
+
+`GET /api/v1/admin/metrics/overview?days=30` 用确定性聚合把已发生的事实变成漏斗指标，`/ops` 页面消费同一份结果：
+
+- **漏斗是同期群语义**：会话→报价→确认→订单，四层各自按 `created_at` 落在窗口内计数，逐层给出 4 位小数的转化率；
+- **窗口按 UTC 自然日对齐并含今天**，因此 `daily` 的每个桶都完整覆盖一天，`days` 取值 1..90，越界返回 422 而不是静默截断；
+- **金额只来自订单事实**：成交额按币种分组（币种取自关联报价），状态为 `CANCELLED`/`FAILED`/`EXPIRED` 的订单不计入；比率分母为 0 时返回 `0.0000`，不会除零；
+- 金额与比率都以字符串序列化（`"9040.00"`、`"0.7500"`），前端不做二次舍入；同一份数据重复请求结果逐字节一致。
+
+该端点与产品写入、订单状态迁移共用 `X-Admin-Token`；未配置 `ADMIN_API_TOKEN` 时一律拒绝（默认拒绝）。`/ops` 页面把令牌只保存在内存中，刷新即失效。字段级契约、排序键与错误码见 `docs/modules/2026-12-02-ops-metrics.md`。
+
+## 页面加载
+
+不引入构建工具的前提下做了四项可测量的改动，回归用例在 `tests/test_asset_delivery.py`：
+
+| 改动 | 做法 | 实测 |
+|---|---|---|
+| gzip | `GZipMiddleware(1024)` | 6 个 CSS/JS 从 78.6 KB 降到 24.4 KB（约 −69%） |
+| 静态资源版本化 | 服务端按文件 `mtime + size` 生成 10 位哈希，HTML 里的 `/static/x.css` 变成 `?v=<hash>` | 带版本号返回 `immutable` 长缓存，二次访问零请求 |
+| 缓存策略 | HTML `no-cache`；未带版本号的静态资源 300 秒 | 新哈希能及时发出去，旧引用又不会被长期钉死 |
+| 非阻塞字体 | 去掉 CSS `@import`，改为 `preconnect` + `media="print" onload` + `noscript` 回退 | 首屏不再被一个跨域字体请求串行阻塞 |
+
+首页与销售页的加载态也换成了骨架卡（`role="status"` 负责朗读），避免白屏后整块跳变。看板三条时间窗查询补了 `created_at` 索引，SQLite 查询计划由 `SCAN` 变为 `SEARCH ... USING INDEX`。

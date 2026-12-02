@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, Index, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin
@@ -9,6 +9,8 @@ from app.db.base import Base, TimestampMixin
 
 class Quote(TimestampMixin, Base):
     __tablename__ = "quotes"
+    # 运营看板按 created_at 取时间窗；没有该索引时只能全表扫描后过滤。
+    __table_args__ = (Index("ix_quotes_created_at", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     quote_number: Mapped[str] = mapped_column(String(32), unique=True, index=True)
@@ -48,6 +50,7 @@ class QuoteItem(Base):
 
 class Order(TimestampMixin, Base):
     __tablename__ = "orders"
+    __table_args__ = (Index("ix_orders_created_at", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     order_number: Mapped[str] = mapped_column(String(32), unique=True, index=True)

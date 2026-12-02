@@ -4,7 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="ROBOTIQ 虚拟机器人销售平台" />
+    <meta name="theme-color" content="#101416" />
     <title>ROBOTIQ Sales Floor | 机器人销售平台</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" /></noscript>
     <link rel="stylesheet" href="/static/styles.css" />
     <link rel="stylesheet" href="/static/sales.css" />
   </head>
@@ -33,13 +43,13 @@
       <section class="catalog-section" id="catalog">
         <div class="catalog-heading"><div><p class="eyebrow">EXPLORE THE FLEET</p><h2>把需求，变成一份清晰的产品清单。</h2></div><p>按场景筛选，查看关键参数，选择一款或多款加入报价单。</p></div>
         <div class="catalog-toolbar"><label class="search-box"><span>⌕</span><input id="product-search" type="search" placeholder="搜索产品、能力或场景" aria-label="搜索产品、能力或场景" /></label><div class="category-tabs" role="group" aria-label="产品场景筛选"><button class="category-tab active" data-category="全部" type="button">全部</button><button class="category-tab" data-category="教育" type="button">教育科研</button><button class="category-tab" data-category="巡检" type="button">巡检</button><button class="category-tab" data-category="仓储" type="button">仓储</button><button class="category-tab" data-category="服务" type="button">服务</button><button class="category-tab" data-category="开发者" type="button">开发者</button></div><label class="sort-box"><span>排序</span><select id="product-sort" aria-label="产品排序"><option value="recommended">推荐排序</option><option value="price-asc">价格从低到高</option><option value="price-desc">价格从高到低</option></select></label></div>
-        <div class="catalog-layout"><div class="catalog-results"><div class="results-meta"><span id="results-label">正在加载产品目录…</span><span class="results-note">全部为虚拟演示数据</span></div><div class="sales-product-grid" id="sales-product-grid"><div class="catalog-loading">正在加载产品目录…</div></div></div><aside class="quote-rail" id="quote-rail"><div class="quote-rail-header"><div><p class="eyebrow">YOUR SHORTLIST</p><h3>我的报价单</h3></div><button class="icon-button" id="close-cart" type="button" aria-label="关闭报价单">×</button></div><div class="quote-items" id="quote-items"><div class="empty-quote"><strong>还没有选择产品</strong><span>把产品加入报价单，服务端会按数量重新计算价格。</span></div></div><div class="quote-rail-footer"><div><span>预估小计</span><strong id="cart-total">¥0.00</strong></div><button class="sales-button sales-button-green" id="start-quote" type="button" disabled>发起正式报价 <span>→</span></button><p>正式报价前还会确认联系人、数量与有效期。</p></div></aside></div>
+        <div class="catalog-layout"><div class="catalog-results"><div class="results-meta"><span id="results-label">正在加载产品目录…</span><span class="results-note">全部为虚拟演示数据</span></div><div class="sales-product-grid" id="sales-product-grid"><p class="visually-hidden" role="status">正在加载产品目录…</p><div class="sales-product-card skeleton-card" aria-hidden="true"><div class="skeleton-visual"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div><div class="sales-product-card skeleton-card" aria-hidden="true"><div class="skeleton-visual"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div><div class="sales-product-card skeleton-card" aria-hidden="true"><div class="skeleton-visual"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div></div></div><aside class="quote-rail" id="quote-rail"><div class="quote-rail-header"><div><p class="eyebrow">YOUR SHORTLIST</p><h3>我的报价单</h3></div><button class="icon-button" id="close-cart" type="button" aria-label="关闭报价单">×</button></div><div class="quote-items" id="quote-items"><div class="empty-quote"><strong>还没有选择产品</strong><span>把产品加入报价单，服务端会按数量重新计算价格。</span></div></div><div class="quote-rail-footer"><div><span>预估小计</span><strong id="cart-total">¥0.00</strong></div><button class="sales-button sales-button-green" id="start-quote" type="button" disabled>发起正式报价 <span>→</span></button><p>正式报价前还会确认联系人、数量与有效期。</p></div></aside></div>
       </section>
 
       <section class="sales-assistant-band" id="solutions"><div><p class="eyebrow">NEED A SECOND OPINION?</p><h2>描述你的场景，<em>让助手先排个优先级。</em></h2></div><div><p>如果你还在比较移动底盘、教育套件和仓储 AMR，可以先告诉助手预算、环境和目标，再回到销售平台配置。</p><a class="sales-button sales-button-light" href="/?assistant=1">打开智能助手 <span>↗</span></a></div></section>
     </main>
 
-    <footer class="sales-footer"><div class="brand"><span class="brand-mark">R</span><span>ROBOTIQ</span></div><span>虚拟产品销售演示 · 造型图仅作示意</span><a href="/">返回首页 ↑</a></footer>
+    <footer class="sales-footer"><div class="brand"><span class="brand-mark">R</span><span>ROBOTIQ</span></div><span>虚拟产品销售演示 · 造型图仅作示意</span><a href="/ops">运营看板</a><a href="/">返回首页 ↑</a></footer>
 
     <dialog class="product-dialog" id="product-dialog" aria-labelledby="product-dialog-title"><div class="dialog-top"><p class="eyebrow">PRODUCT BRIEF</p><button class="icon-button" id="close-product" type="button" aria-label="关闭产品详情">×</button></div><div id="product-dialog-content"></div></dialog>
 

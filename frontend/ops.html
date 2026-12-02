@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="ROBOTIQ 运营看板：会话、报价与订单的转化漏斗" />
+    <meta name="theme-color" content="#101416" />
+    <title>运营看板 | ROBOTIQ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" /></noscript>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="stylesheet" href="/static/ops.css" />
+  </head>
+  <body class="ops-page">
+    <header class="site-header ops-header">
+      <a class="brand" href="/" aria-label="ROBOTIQ 首页"><span class="brand-mark">R</span><span>ROBOTIQ</span></a>
+      <nav class="main-nav" aria-label="主导航"><a href="/sales">销售平台</a><a class="active" href="/ops" aria-current="page">运营看板</a></nav>
+      <span class="ops-badge"><span class="status-dot"></span>只读指标</span>
+    </header>
+
+    <main class="ops-main">
+      <section class="ops-hero">
+        <div class="ops-hero-copy">
+          <p class="eyebrow">OPERATIONS / FUNNEL</p>
+          <h1>今天的线索，<em>走到了哪一步。</em></h1>
+          <p class="ops-lede">会话、报价、确认、订单四个阶段的同期群转化，金额取自订单事实、比率由服务端量化。页面只展示，不做二次计算。</p>
+        </div>
+        <form class="ops-auth" id="ops-auth" autocomplete="off">
+          <label for="ops-token">运营令牌</label>
+          <div class="ops-auth-row">
+            <input id="ops-token" name="token" type="password" required minlength="1" placeholder="X-Admin-Token" aria-describedby="ops-token-hint" />
+            <button type="submit" class="button button-primary" id="ops-submit">查看看板 <span>→</span></button>
+          </div>
+          <div class="ops-auth-meta">
+            <label for="ops-days">统计窗口</label>
+            <select id="ops-days" name="days">
+              <option value="7">最近 7 天</option>
+              <option value="30" selected>最近 30 天</option>
+              <option value="90">最近 90 天</option>
+            </select>
+            <button type="button" class="ops-retry" id="ops-refresh" hidden>刷新</button>
+          </div>
+          <p class="ops-hint" id="ops-token-hint">令牌只保存在本页内存，刷新即失效；服务端未配置令牌时看板默认拒绝访问。</p>
+        </form>
+      </section>
+
+      <section class="ops-board" id="ops-board" aria-busy="false" hidden>
+        <div class="ops-kpis" id="ops-kpis"></div>
+        <div class="ops-panels">
+          <section class="ops-card ops-funnel-card" aria-labelledby="ops-funnel-title">
+            <div class="ops-card-head"><h2 id="ops-funnel-title">转化漏斗</h2><span class="ops-card-note">同期群 · 按创建时间归窗</span></div>
+            <ol class="ops-funnel" id="ops-funnel"></ol>
+          </section>
+          <section class="ops-card ops-trend-card" aria-labelledby="ops-trend-title">
+            <div class="ops-card-head"><h2 id="ops-trend-title">每日新增</h2><span class="ops-card-note" id="ops-trend-note">会话 / 报价 / 订单</span></div>
+            <div class="ops-trend" id="ops-trend" role="img" aria-label="每日新增趋势图"></div>
+            <ul class="ops-legend"><li><i class="legend-swatch legend-conversation"></i>会话</li><li><i class="legend-swatch legend-quote"></i>报价</li><li><i class="legend-swatch legend-order"></i>订单</li></ul>
+          </section>
+        </div>
+        <div class="ops-panels">
+          <section class="ops-card" aria-labelledby="ops-quote-status-title">
+            <div class="ops-card-head"><h2 id="ops-quote-status-title">报价状态</h2><span class="ops-card-note">窗口内创建</span></div>
+            <ul class="ops-status-list" id="ops-quote-status"></ul>
+          </section>
+          <section class="ops-card" aria-labelledby="ops-order-status-title">
+            <div class="ops-card-head"><h2 id="ops-order-status-title">订单状态</h2><span class="ops-card-note">窗口内创建</span></div>
+            <ul class="ops-status-list" id="ops-order-status"></ul>
+          </section>
+        </div>
+        <section class="ops-card" aria-labelledby="ops-top-title">
+          <div class="ops-card-head"><h2 id="ops-top-title">报价单里的热门产品</h2><span class="ops-card-note">未扣折扣的行金额</span></div>
+          <div class="ops-table-wrap">
+            <table class="ops-table">
+              <caption class="ops-visually-hidden">窗口内被报价次数最多的产品，按行金额降序</caption>
+              <thead><tr><th scope="col">产品</th><th scope="col">数量</th><th scope="col">行金额</th></tr></thead>
+              <tbody id="ops-top-products"></tbody>
+            </table>
+          </div>
+        </section>
+        <p class="ops-footnote" id="ops-footnote"></p>
+      </section>
+
+      <section class="ops-skeleton" id="ops-skeleton" hidden aria-hidden="true">
+        <div class="ops-kpis">
+          <div class="ops-skeleton-block"></div>
+          <div class="ops-skeleton-block"></div>
+          <div class="ops-skeleton-block"></div>
+          <div class="ops-skeleton-block"></div>
+        </div>
+        <div class="ops-skeleton-panel"></div>
+        <div class="ops-skeleton-panel"></div>
+      </section>
+
+      <p class="ops-error" id="ops-error" role="alert" hidden></p>
+      <p class="ops-empty" id="ops-empty" hidden>窗口内还没有数据。先在销售页生成一份报价，再回来看漏斗。</p>
+    </main>
+
+    <footer class="site-footer ops-footer"><div class="brand"><span class="brand-mark">R</span><span>ROBOTIQ</span></div><span>运营看板 · 只读 · 金额由订单事实决定</span><a href="/sales">返回销售平台 ↑</a></footer>
+
+    <script src="/static/ops.js" defer></script>
+  </body>
+</html>
