@@ -59,6 +59,55 @@ class TestAssetVersioning:
         assert len(first) == 10
 
 
+class TestHtmlConditionalRequests:
+    """HTML 必须回源校验，但回源不等于重传整页：ETag 命中时只回 304 空体。"""
+
+    async def test_pages_expose_content_etag(self, client) -> None:
+        for page in PAGES:
+            response = await client.get(page)
+            etag = response.headers["etag"]
+            assert etag.startswith('"') and etag.endswith('"')
+            assert len(etag.strip('"')) == 16
+
+    async def test_matching_etag_returns_304_without_body(self, client) -> None:
+        first = await client.get("/")
+        etag = first.headers["etag"]
+
+        second = await client.get("/", headers={"If-None-Match": etag})
+
+        assert second.status_code == 304
+        assert second.content == b""
+        assert second.headers["etag"] == etag
+        # 304 仍然要带缓存策略，否则浏览器不知道沿用多久的副本。
+        assert second.headers["Cache-Control"] == CACHE_HTML
+
+    async def test_stale_etag_returns_full_page(self, client) -> None:
+        response = await client.get("/sales", headers={"If-None-Match": '"stale-etag"'})
+
+        assert response.status_code == 200
+        assert "ROBOTIQ SALES FLOOR" in response.text
+
+    async def test_pages_have_distinct_etags(self, client) -> None:
+        etags = set()
+        for page in PAGES:
+            etags.add((await client.get(page)).headers["etag"])
+        assert len(etags) == len(PAGES)
+
+    async def test_etag_changes_when_page_changes(self, tmp_path) -> None:
+        page = tmp_path / "page.html"
+        page.write_text('<link rel="stylesheet" href="/static/a.css" />', encoding="utf-8")
+        (tmp_path / "a.css").write_text("body{color:red}", encoding="utf-8")
+        registry = AssetRegistry(tmp_path)
+
+        _, first = registry.document("page.html")
+        page.write_text(
+            '<link rel="stylesheet" href="/static/a.css" /><p>more</p>', encoding="utf-8"
+        )
+        _, second = registry.document("page.html")
+
+        assert first != second
+
+
 class TestCompression:
     async def test_text_assets_are_gzipped(self, client) -> None:
         async with client.stream(

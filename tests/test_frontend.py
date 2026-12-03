@@ -44,6 +44,29 @@ async def test_frontend_home_and_static_assets(client):
     assert "innerHTML" not in sales_script.text
 
 
+def test_sales_page_shows_compatibility_block():
+    """产品详情的配套区块必须由脚本按服务端关系渲染，且不拼 HTML 字符串。"""
+    root = Path(__file__).parents[1]
+    script = (root / "frontend" / "sales.js").read_text(encoding="utf-8")
+    styles = (root / "frontend" / "sales.css").read_text(encoding="utf-8")
+
+    # 只读关系端点，关系标签由服务端给出，前端不再维护第二份映射。
+    assert "/compatibilities" in script
+    assert "relation_label" in script
+    # 加载态、空态、失败重试三条分支都必须存在，否则弱网下会白屏或静默失败。
+    assert "compat-loading" in script
+    assert "compat-empty" in script
+    assert "compat-retry" in script
+    # 加购沿用既有选品流程；关系区块不做任何金额加法。
+    assert "addToCart(related.id)" in script
+    assert "innerHTML" not in script
+
+    assert ".compat-block" in styles
+    assert ".compat-relation.is-requires" in styles
+    # 键盘用户需要可见焦点环；颜色不是唯一的信息通道。
+    assert ":focus-visible" in styles
+
+
 def test_frontend_source_files_exist():
     root = Path(__file__).parents[1]
     assert (root / "frontend" / "index.html").is_file()

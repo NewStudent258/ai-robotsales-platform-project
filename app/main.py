@@ -3,11 +3,11 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from app.api.v1 import assistant, commerce, metrics, products
+from app.api.v1 import assistant, commerce, compatibilities, metrics, products
 from app.core.assets import CACHE_HTML, CACHE_IMMUTABLE, CACHE_UNVERSIONED, AssetRegistry
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
@@ -65,28 +65,38 @@ async def cache_headers(request: Request, call_next):
 
 
 app.include_router(products.router, prefix="/api/v1")
+app.include_router(compatibilities.router, prefix="/api/v1")
 app.include_router(assistant.router, prefix="/api/v1")
 app.include_router(commerce.router, prefix="/api/v1")
 app.include_router(metrics.router, prefix="/api/v1")
 
 
-def _page(name: str) -> HTMLResponse:
-    return HTMLResponse(assets.render(name))
+def _page(name: str, request: Request) -> Response:
+    """返回页面 HTML，并支持 `If-None-Match` 条件请求。
+
+    HTML 必须是 `no-cache`（否则新的资源哈希发不出去），但每次回源不代表必须重传整页：
+    带上内容指纹后，浏览器二次访问只需一次 304 空响应。指纹与正文一起按
+    `mtime + size` 缓存，所以稳态下这条路径只多一次字典查找。
+    """
+    body, etag = assets.document(name)
+    if request.headers.get("if-none-match", "").strip() == etag:
+        return Response(status_code=304, headers={"ETag": etag})
+    return HTMLResponse(body, headers={"ETag": etag})
 
 
 @app.get("/", include_in_schema=False)
-async def frontend() -> HTMLResponse:
-    return _page(PAGES["/"])
+async def frontend(request: Request) -> Response:
+    return _page(PAGES["/"], request)
 
 
 @app.get("/sales", include_in_schema=False)
-async def sales_frontend() -> HTMLResponse:
-    return _page(PAGES["/sales"])
+async def sales_frontend(request: Request) -> Response:
+    return _page(PAGES["/sales"], request)
 
 
 @app.get("/ops", include_in_schema=False)
-async def ops_frontend() -> HTMLResponse:
-    return _page(PAGES["/ops"])
+async def ops_frontend(request: Request) -> Response:
+    return _page(PAGES["/ops"], request)
 
 
 @app.get("/health", tags=["system"])

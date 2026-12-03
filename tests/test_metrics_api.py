@@ -8,6 +8,7 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import ClassVar
+from uuid import uuid4
 
 from sqlalchemy import inspect
 
@@ -78,7 +79,9 @@ async def _conversation(session_factory, *, days_ago: int = 0, handoff: bool = F
     async with session_factory() as session:
         session.add(
             Conversation(
-                session_id=f"sess-{days_ago}-{handoff}-{datetime.now(timezone.utc).timestamp()}",
+                # 时间戳在 Windows 上的分辨率约 15ms，连续两次造数会撞上唯一约束；
+                # 加随机后缀只为保证测试数据唯一，不改变任何被断言的口径。
+                session_id=f"sess-{days_ago}-{handoff}-{uuid4().hex}",
                 requirement={"scenario": "仓储"},
                 handoff_required=handoff,
                 created_at=datetime.now(timezone.utc) - timedelta(days=days_ago),

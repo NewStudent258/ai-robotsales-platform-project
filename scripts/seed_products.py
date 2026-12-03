@@ -8,7 +8,7 @@ sys.path.append(".")
 
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
-from app.models import Product
+from app.models import Product, ProductCompatibility
 
 PRODUCTS = [
     {
@@ -94,6 +94,18 @@ PRODUCTS = [
 ]
 
 
+# 演示用产品关系：(发起方 SKU, 关联方 SKU, 关系, 备注)。
+# 只表达销售建议，不参与报价金额计算；运行时可重复执行，已存在的关系不会被覆盖。
+COMPATIBILITIES = [
+    ("RB-EDU-001", "RB-LAB-004", "compatible", "课堂组合：视觉识别 + 机械臂抓取实验"),
+    ("RB-EDU-001", "RB-EDU-007", "upgrade", "从创客套件升级到带视觉的开发平台"),
+    ("RB-EDU-007", "RB-EDU-001", "upgrade", "课程进阶后可升级到视觉套件"),
+    ("RB-INS-002", "RB-PAT-006", "compatible", "室外巡检与室内终端互补部署"),
+    ("RB-AMR-003", "RB-PAT-006", "requires", "货架异常需巡检终端到场复核"),
+    ("RB-SVC-008", "RB-LAB-004", "compatible", "展厅互动演示可选配机械臂"),
+]
+
+
 async def main() -> None:
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
@@ -105,7 +117,35 @@ async def main() -> None:
             elif payload["sku"] == "RB-SVC-008" and existing.use_cases != payload["use_cases"]:
                 existing.use_cases = payload["use_cases"]
         await session.commit()
-    print(f"Seeded {len(PRODUCTS)} products")
+
+        products = {
+            product.sku: product for product in (await session.scalars(select(Product))).all()
+        }
+        added = 0
+        for product_sku, related_sku, relation, note in COMPATIBILITIES:
+            product = products.get(product_sku)
+            related = products.get(related_sku)
+            if product is None or related is None:
+                continue
+            existing = await session.scalar(
+                select(ProductCompatibility).where(
+                    ProductCompatibility.product_id == product.id,
+                    ProductCompatibility.compatible_product_id == related.id,
+                )
+            )
+            if existing is not None:
+                continue
+            session.add(
+                ProductCompatibility(
+                    product_id=product.id,
+                    compatible_product_id=related.id,
+                    relation=relation,
+                    note=note,
+                )
+            )
+            added += 1
+        await session.commit()
+    print(f"Seeded {len(PRODUCTS)} products, {added} compatibilities")
 
 
 if __name__ == "__main__":

@@ -99,9 +99,25 @@ python scripts/seed_pricing_rules.py
 
 该端点与产品写入、订单状态迁移共用 `X-Admin-Token`；未配置 `ADMIN_API_TOKEN` 时一律拒绝（默认拒绝）。`/ops` 页面把令牌只保存在内存中，刷新即失效。字段级契约、排序键与错误码见 `docs/modules/2026-12-02-ops-metrics.md`。
 
+## 配件与兼容性
+
+产品详情里的「配套与兼容」来自 `product_compatibilities`，由确定性服务给出顺序与中文标签：
+
+- `GET /api/v1/products/{id}/compatibilities` 返回该产品的`必需配件 / 升级选项 / 兼容`项，按
+  `requires → upgrade → compatible`、同关系内按产品 ID 升序排列；关联产品下架后关系不再返回；
+- 运营登记 `POST /api/v1/admin/product-compatibilities`（`{product_id, compatible_product_id, relation?, note?}`），
+  撤销 `DELETE /api/v1/admin/product-compatibilities/{id}`，两者都需要 `X-Admin-Token`；
+- 自指返回 422 `COMPATIBILITY_SELF_LINK`，同一对产品重复登记返回 409 `COMPATIBILITY_DUPLICATE`
+  （唯一约束按**产品对**裁决，换关系语义要先删再建）；
+- 关系只是选品建议，**不参与金额与报价资格**：详情页价格是目录价展示，加购仍只写本地选品清单，
+  正式金额以 `POST /api/v1/quotes` 返回为准。
+
+演示数据由 `python scripts/seed_products.py` 一并写入（6 条关系，可重复执行）。字段级契约见
+`docs/modules/2026-12-03-product-compatibility.md`。
+
 ## 页面加载
 
-不引入构建工具的前提下做了四项可测量的改动，回归用例在 `tests/test_asset_delivery.py`：
+不引入构建工具的前提下做了五项可测量的改动，回归用例在 `tests/test_asset_delivery.py`：
 
 | 改动 | 做法 | 实测 |
 |---|---|---|
@@ -109,5 +125,6 @@ python scripts/seed_pricing_rules.py
 | 静态资源版本化 | 服务端按文件 `mtime + size` 生成 10 位哈希，HTML 里的 `/static/x.css` 变成 `?v=<hash>` | 带版本号返回 `immutable` 长缓存，二次访问零请求 |
 | 缓存策略 | HTML `no-cache`；未带版本号的静态资源 300 秒 | 新哈希能及时发出去，旧引用又不会被长期钉死 |
 | 非阻塞字体 | 去掉 CSS `@import`，改为 `preconnect` + `media="print" onload` + `noscript` 回退 | 首屏不再被一个跨域字体请求串行阻塞 |
+| HTML 条件请求 | 页面响应带内容指纹 `ETag`，命中 `If-None-Match` 返回 304 空体 | 二次访问 `/` 由 8 986 B（gzip 3 308 B）变为 304 + 0 B |
 
 首页与销售页的加载态也换成了骨架卡（`role="status"` 负责朗读），避免白屏后整块跳变。看板三条时间窗查询补了 `created_at` 索引，SQLite 查询计划由 `SCAN` 变为 `SEARCH ... USING INDEX`。

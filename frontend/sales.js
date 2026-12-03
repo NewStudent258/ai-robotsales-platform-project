@@ -130,11 +130,81 @@ function openProduct(id) {
     specs.append(row);
   }
   content.append(specs);
+  content.append(compatibilitySection(product));
   const actions = node('div', 'product-dialog-actions');
   actions.append(node('strong', '', price(product.base_price, product.currency)));
   actions.append(button('加入报价单 +', 'sales-button sales-button-green', () => { addToCart(product.id); productDialog.close(); }));
   content.append(actions);
   productDialog.showModal();
+}
+
+/* 配套与兼容：关系与中文标签都由服务端给出，前端只负责展示与加购。
+   加购仍只写本地选品清单，金额由 /api/v1/quotes 重新计算。 */
+function compatibilitySection(product) {
+  const section = node('section', 'compat-block');
+  const title = node('h3', 'compat-title');
+  title.id = `compat-title-${product.id}`;
+  const counter = node('small', 'compat-count');
+  title.append(node('span', '', '配套与兼容'), counter);
+  section.setAttribute('aria-labelledby', title.id);
+  const list = node('div', 'compat-list');
+  const status = node('p', 'compat-status');
+  status.setAttribute('role', 'status');
+  section.append(title, list, status);
+  loadCompatibilities(product, list, counter, status);
+  return section;
+}
+
+async function loadCompatibilities(product, list, counter, status) {
+  list.replaceChildren(node('p', 'compat-loading', '正在加载配套信息…'));
+  try {
+    const data = await request(`/api/v1/products/${product.id}/compatibilities`);
+    list.replaceChildren();
+    counter.textContent = data.items.length ? String(data.items.length) : '';
+    if (!data.items.length) {
+      list.append(node('p', 'compat-empty', '该产品暂无登记的配套或兼容项。'));
+      return;
+    }
+    for (const entry of data.items) list.append(compatibilityRow(entry, status));
+  } catch {
+    counter.textContent = '';
+    list.replaceChildren();
+    const failure = node('div', 'compat-empty');
+    failure.append(node('span', '', '配套信息加载失败。'));
+    failure.append(button('重试', 'compat-retry', () => loadCompatibilities(product, list, counter, status)));
+    list.append(failure);
+  }
+}
+
+function compatibilityRow(entry, status) {
+  const related = entry.compatible_product;
+  const row = node('article', 'compat-item');
+  const main = node('div', 'compat-main');
+  main.append(
+    node('span', `compat-relation is-${entry.relation}`, entry.relation_label),
+    node('strong', '', related.name),
+    node('small', 'compat-sku', related.sku),
+  );
+  if (entry.note) main.append(node('p', 'compat-note', entry.note));
+  const side = node('div', 'compat-side');
+  side.append(node('span', 'compat-price', price(related.base_price, related.currency)));
+  const available = products.some((item) => item.id === related.id);
+  const add = button('加入 +', 'compat-add', () => {
+    if (!available) return;
+    addToCart(related.id);
+    add.textContent = '已加入';
+    add.classList.add('is-added');
+    status.textContent = `${related.name} 已加入报价单。`;
+  });
+  add.setAttribute('aria-label', `将${related.name}加入报价单`);
+  if (!available) {
+    add.disabled = true;
+    add.textContent = '不可售';
+    add.setAttribute('aria-label', `${related.name}已下架，无法加入报价单`);
+  }
+  side.append(add);
+  row.append(main, side);
+  return row;
 }
 
 function persistCart() {
